@@ -28,17 +28,6 @@ services:
     networks:
       traefik_proxy: {}
 
-  libation:
-    image: rmcrackan/libation:14.2.5@sha256:7bb47a417311d154c6691747320d0b62ce15527280ad99f0e2a85ac9a6b07e40
-    restart: always
-    user: 0:0
-    volumes:
-      - ${PWD}/config:/config
-      - /mnt/bulk/media/audio/audiobooks/libation:/data
-      - /mnt/software/applications/audiobookshelf/libation_db:/db
-    environment:
-      - SLEEP_TIME=177h
-
 networks:
   traefik_proxy:
     external: true
