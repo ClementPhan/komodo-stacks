@@ -8,6 +8,9 @@ run_directory = "stacks/auth"
 pre_deploy.command = """
 sh ../../inject.sh [[OP_CONNECT_TOKEN]]
 """
+config_files = [
+  { path = "pocket_id.env", services = ["pocket-id"], requires = "Redeploy" },
+]
 environment = """
 TLD = [[TLD]]
 """
