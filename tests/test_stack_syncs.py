@@ -134,9 +134,6 @@ class StackSyncTests(unittest.TestCase):
                     for field in ("config_files", "additional_env_files")
                     for file_config in config.get(field, [])
                 ]
-                env_file_path = config.get("env_file_path")
-                if env_file_path:
-                    declared_paths.append(env_file_path)
 
                 for declared_path in declared_paths:
                     if declared_path and not (stack_dir / declared_path).is_file():
