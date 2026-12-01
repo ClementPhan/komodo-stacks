@@ -11,6 +11,11 @@ NON_HTTP_STACKS = {"1password"}
 # Regular expressions for traefik routers
 ROUTER_RULE = re.compile(r"^\s*traefik\.http\.routers\.([^.]+)\.rule:\s*(.+)$")
 HOST_MATCHER = re.compile(r"Host\s*\(([^)]*)\)")
+DUMMY_SECRET_REPLACEMENTS = (
+    (r"(?:\{\{)?op://docker/home_address/url/url(?:\}\})?", "example.com"),
+    (r"(?:\{\{)?op://docker/TrueNas/config/services_ip(?:\}\})?", "10.0.0.0"),
+    (r"(?:\{\{)?op://docker/[a-zA-Z0-9/\-]*(?:\}\})?", "DUMMY_SECRET"),
+)
 
 
 def get_traefik_routers(compose_file):
@@ -31,12 +36,13 @@ def get_traefik_routers(compose_file):
     return routers
 
 
+def replace_dummy_secrets(contents):
+    for pattern, replacement in DUMMY_SECRET_REPLACEMENTS:
+        contents = re.sub(pattern, replacement, contents)
+    return contents
+
+
 def inject_dummy_secrets(test_root):
-    replacements = (
-        (r"(?:\{\{)?op://docker/home_address/url/url(?:\}\})?", "example.com"),
-        (r"(?:\{\{)?op://docker/TrueNas/config/services_ip(?:\}\})?", "10.0.0.0"),
-        (r"(?:\{\{)?op://docker/[a-zA-Z0-9/\-]*(?:\}\})?", "DUMMY_SECRET"),
-    )
     for path in test_root.rglob("*"):
         if ".git" in path.parts or not path.is_file():
             continue
@@ -45,8 +51,7 @@ def inject_dummy_secrets(test_root):
 
         with path.open(encoding="utf-8", newline="") as source:
             contents = source.read().replace("\r\n", "\n")
-        for pattern, replacement in replacements:
-            contents = re.sub(pattern, replacement, contents)
+        contents = replace_dummy_secrets(contents)
         with path.open("w", encoding="utf-8", newline="") as destination:
             destination.write(contents)
 
