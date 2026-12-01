@@ -5,10 +5,6 @@ tags = ["auto-start"]
 server = "Local"
 repo = "ClementPhan/komodo-stacks"
 run_directory = "stacks/audiobookshelf"
-config_files = [
-  { path = "config/Settings.json", services = ["libation"], requires = "Redeploy" },
-  { path = "config/AccountsSettings.json", services = ["libation"], requires = "Redeploy" }
-]
 pre_deploy.command = """
 sh ../../inject.sh [[OP_CONNECT_TOKEN]]
 """
