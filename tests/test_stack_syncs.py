@@ -145,6 +145,38 @@ class StackSyncTests(unittest.TestCase):
             "Files declared in stack syncs must exist in their stack folders",
         )
 
+    def test_every_stack_file_is_declared_in_sync(self):
+        undeclared_files = {}
+        for stack_dir in (path for path in STACKS.iterdir() if path.is_dir()):
+            stack_name = stack_dir.name
+            sync_file = SYNCS / f"{stack_name}.toml"
+            declared_paths = set()
+            if sync_file.is_file():
+                for entry in get_sync_entries(sync_file):
+                    config = entry.get("config", {})
+                    declared_paths.update(
+                        file_config.get("path")
+                        for field in ("config_files", "additional_env_files")
+                        for file_config in config.get(field, [])
+                        if file_config.get("path")
+                    )
+
+            stack_files = {
+                path.relative_to(stack_dir).as_posix()
+                for path in stack_dir.rglob("*")
+                if path.is_file()
+                and path.name not in {"compose.yaml", "compose.yml", ".env"}
+            }
+            undeclared = sorted(stack_files - declared_paths)
+            if undeclared:
+                undeclared_files[stack_name] = undeclared
+
+        self.assertEqual(
+            {},
+            undeclared_files,
+            "Stack files must be declared in sync config_files or additional_env_files",
+        )
+
     def test_compose_environment_variables_are_defined_in_stack_or_sync(self):
         undefined_variables = {}
         for compose_file in STACKS.glob("**/compose.yaml"):
