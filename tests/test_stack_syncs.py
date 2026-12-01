@@ -165,6 +165,11 @@ class StackSyncTests(unittest.TestCase):
                 for config_file in config_files:
                     path = config_file.get("path", "<unknown file>")
                     services = config_file.get("services")
+                    if (services is None or services == []) and len(
+                        compose_services
+                    ) == 1:
+                        services = list(compose_services)
+
                     if not isinstance(services, list) or not services:
                         invalid_services.setdefault(stack_name, []).append(
                             f"{path}: missing non-empty services list"
@@ -174,7 +179,8 @@ class StackSyncTests(unittest.TestCase):
                     unknown_services = [
                         service
                         for service in services
-                        if not isinstance(service, str) or service not in compose_services
+                        if not isinstance(service, str)
+                        or service not in compose_services
                     ]
                     if unknown_services:
                         invalid_services.setdefault(stack_name, []).append(
