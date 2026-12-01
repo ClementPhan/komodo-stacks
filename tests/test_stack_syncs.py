@@ -2,7 +2,9 @@ import re
 import tomllib
 import unittest
 
-from tests.stack_helpers import ROOT, STACKS
+import yaml
+
+from tests.stack_helpers import ROOT, STACKS, replace_dummy_secrets
 
 SYNCS = ROOT / "syncs"
 EXPECTED_REPO = "ClementPhan/komodo-stacks"
@@ -143,6 +145,46 @@ class StackSyncTests(unittest.TestCase):
             {},
             missing_files,
             "Files declared in stack syncs must exist in their stack folders",
+        )
+
+    def test_config_files_declare_existing_services(self):
+        invalid_services = {}
+        for compose_file in STACKS.glob("**/compose.yaml"):
+            stack_name = compose_file.parent.name
+            sync_file = SYNCS / f"{stack_name}.toml"
+            if not sync_file.is_file():
+                continue
+
+            compose_text = replace_dummy_secrets(
+                compose_file.read_text(encoding="utf-8")
+            )
+            compose = yaml.safe_load(compose_text) or {}
+            compose_services = compose.get("services", {})
+            for entry in get_sync_entries(sync_file):
+                config_files = entry.get("config", {}).get("config_files", [])
+                for config_file in config_files:
+                    path = config_file.get("path", "<unknown file>")
+                    services = config_file.get("services")
+                    if not isinstance(services, list) or not services:
+                        invalid_services.setdefault(stack_name, []).append(
+                            f"{path}: missing non-empty services list"
+                        )
+                        continue
+
+                    unknown_services = [
+                        service
+                        for service in services
+                        if not isinstance(service, str) or service not in compose_services
+                    ]
+                    if unknown_services:
+                        invalid_services.setdefault(stack_name, []).append(
+                            f"{path}: unknown services {unknown_services}"
+                        )
+
+        self.assertEqual(
+            {},
+            invalid_services,
+            "Each sync config_file must declare services present in its stack",
         )
 
     def test_every_stack_file_is_declared_in_sync(self):
