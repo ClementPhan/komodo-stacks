@@ -12,6 +12,11 @@ additional_env_files = [
 pre_deploy.command = """
 sh ../../inject.sh [[OP_CONNECT_TOKEN]]
 """
+config_files = [
+  { path = "hwaccel.ml.yaml", services = ["immich-machine-learning"], requires = "Redeploy" },
+  { path = "hwaccel.transcoding.yaml", services = ["immich-server"], requires = "Redeploy" }
+]
 environment = """
 TLD = [[TLD]]
 """
+
