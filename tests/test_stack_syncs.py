@@ -118,6 +118,36 @@ class StackSyncTests(unittest.TestCase):
             "Stack sync run_directories must exactly match stacks/<stack> without './'",
         )
 
+    def test_sync_files_exist_in_stack_folder(self):
+        missing_files = {}
+        for compose_file in STACKS.glob("**/compose.yaml"):
+            stack_dir = compose_file.parent
+            stack_name = stack_dir.name
+            sync_file = SYNCS / f"{stack_name}.toml"
+            if not sync_file.is_file():
+                continue
+
+            for entry in get_sync_entries(sync_file):
+                config = entry.get("config", {})
+                declared_paths = [
+                    file_config.get("path")
+                    for field in ("config_files", "additional_env_files")
+                    for file_config in config.get(field, [])
+                ]
+                env_file_path = config.get("env_file_path")
+                if env_file_path:
+                    declared_paths.append(env_file_path)
+
+                for declared_path in declared_paths:
+                    if declared_path and not (stack_dir / declared_path).is_file():
+                        missing_files.setdefault(stack_name, []).append(declared_path)
+
+        self.assertEqual(
+            {},
+            missing_files,
+            "Files declared in stack syncs must exist in their stack folders",
+        )
+
     def test_compose_environment_variables_are_defined_in_stack_or_sync(self):
         undefined_variables = {}
         for compose_file in STACKS.glob("**/compose.yaml"):
