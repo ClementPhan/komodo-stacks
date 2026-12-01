@@ -9,6 +9,12 @@ run_directory = "stacks/influxdb"
 pre_deploy.command = """
 sh ../../inject.sh [[OP_CONNECT_TOKEN]]
 """
+config_files = [
+    { path = "influxdb2-admin-username" },
+    { path = "influxdb2-admin-password" },
+    { path = "influxdb2-admin-token" },
+    { path = "admin-token.json" },
+]
 environment = """
 TLD = [[TLD]]
 """

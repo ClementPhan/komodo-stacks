@@ -8,6 +8,9 @@ run_directory = "stacks/handbrake"
 pre_deploy.command = """
 sh ../../inject.sh [[OP_CONNECT_TOKEN]]
 """
+config_files = [
+  { path = "storage/BR_1K_DVD.json"}
+]
 environment = """
 TLD = [[TLD]]
 """
