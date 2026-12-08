@@ -10,6 +10,9 @@ SYNCS = ROOT / "syncs"
 EXPECTED_REPO = "ClementPhan/komodo-stacks"
 ENV_ASSIGNMENT = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=")
 ENV_REFERENCE = re.compile(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)")
+TEMPLATE_ENV_REFERENCE = re.compile(
+    r'\{\{\s*env\s+"([A-Za-z_][A-Za-z0-9_]*)"\s*\}\}'
+)
 BUILTIN_ENVIRONMENT_VARIABLES = {"PWD"}
 
 
@@ -239,6 +242,19 @@ class StackSyncTests(unittest.TestCase):
                 if line.lstrip().startswith("#"):
                     continue
                 referenced_variables.update(ENV_REFERENCE.findall(line))
+
+            for entry in sync_entries:
+                for config_file in entry.get("config", {}).get("config_files", []):
+                    path = config_file.get("path")
+                    if not path:
+                        continue
+                    config_path = compose_file.parent / path
+                    if config_path.is_file():
+                        referenced_variables.update(
+                            TEMPLATE_ENV_REFERENCE.findall(
+                                config_path.read_text(encoding="utf-8")
+                            )
+                        )
 
             undefined = sorted(referenced_variables - declared_variables)
             if undefined:
