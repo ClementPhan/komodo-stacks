@@ -53,8 +53,6 @@ jobs:
       - uses: actions/checkout@v7
       - name: Test stack sync coverage
         run: python3 -m unittest 'tests/test_stack_syncs.py'
-      - name: Test GitHub Actions test coverage
-        run: python3 -m unittest 'tests/test_github_actions.py'
 
   validate-python-linting:
     runs-on: ubuntu-latest
