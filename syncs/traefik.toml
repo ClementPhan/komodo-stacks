@@ -16,4 +16,8 @@ sh ../../inject.sh [[OP_CONNECT_TOKEN]]
 """
 environment = """
 TLD = [[TLD]]
+LAN_SUBNET = [[LAN_SUBNET]]
+VPN_SUBNET = [[VPN_SUBNET]]
+TRAEFIK_PROXY_SUBNET = [[TRAEFIK_PROXY_SUBNET]]
+DOCKER_SUBNET = [[DOCKER_SUBNET]]
 """

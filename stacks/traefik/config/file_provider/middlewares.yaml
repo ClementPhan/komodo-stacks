@@ -10,7 +10,7 @@ http:
     ip_allow_lan_and_vpn_middleware:
       ipAllowList:
         sourceRange:
-          - "{{op://docker/home_address/ip/subnet}}"
-          - "{{op://docker/home_address/ip/vpn_subnet}}"
-          - "{{op://docker/home_address/ip/traefik_proxy_subnet}}"
-          - "{{op://docker/home_address/ip/internal_docker}}"
+          - {{ env "LAN_SUBNET" }}
+          - {{ env "VPN_SUBNET" }}
+          - {{ env "TRAEFIK_PROXY_SUBNET" }}
+          - {{ env "DOCKER_SUBNET" }}
