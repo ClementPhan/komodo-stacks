@@ -1,0 +1,19 @@
+name: GitHub Actions test coverage
+
+on:
+  push:
+    branches: ["main", "renovate/**"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  validate-test-coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - name: Test GitHub Actions test coverage
+        run: python3 -m unittest 'tests/test_github_actions.py'
