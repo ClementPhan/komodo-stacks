@@ -4,10 +4,10 @@ services:
     container_name: "traefik"
     restart: always
     ports:
-      - {{op://docker/TrueNas/config/services_ip}}:80:80
-      - {{op://docker/TrueNas/config/services_ip}}:443:443
-      - {{op://docker/TrueNas/config/services_ip}}:9080:9080
-      - {{op://docker/TrueNas/config/services_ip}}:9443:9443
+      - ${MAMMOUTH_IP}:80:80
+      - ${MAMMOUTH_IP}:443:443
+      - ${MAMMOUTH_IP}:9080:9080
+      - ${MAMMOUTH_IP}:9443:9443
     environment:
       - OVH_ENDPOINT={{op://docker/ovh/server/endpoint}}
       - OVH_APPLICATION_KEY={{op://docker/ovh/secrets/app_key}}
@@ -15,6 +15,10 @@ services:
       - OVH_CONSUMER_KEY={{op://docker/ovh/secrets/consumer_key}}
       - TRAEFIK_CERTIFICATESRESOLVERS_MYRESOLVER_ACME_EMAIL={{op://docker/email/email/email}}
       - TLD=${TLD}
+      - LAN_SUBNET={{op://docker/home_address/ip/subnet}}
+      - VPN_SUBNET={{op://docker/home_address/ip/vpn_subnet}}
+      - TRAEFIK_PROXY_SUBNET={{op://docker/home_address/ip/traefik_proxy_subnet}}
+      - DOCKER_SUBNET={{op://docker/home_address/ip/internal_docker}}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./config/:/etc/traefik/:ro
