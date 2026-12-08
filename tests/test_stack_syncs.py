@@ -9,6 +9,9 @@ from tests.stack_helpers import ROOT, STACKS, replace_dummy_secrets
 SYNCS = ROOT / "syncs"
 EXPECTED_REPO = "ClementPhan/komodo-stacks"
 ENV_ASSIGNMENT = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=")
+ENVIRONMENT_ENTRY = re.compile(
+    r"^\s*([A-Za-z_][A-Za-z0-9_]*)(?:\s*=.*)?$"
+)
 ENV_REFERENCE = re.compile(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)")
 TEMPLATE_ENV_REFERENCE = re.compile(
     r'\{\{\s*env\s+"([A-Za-z_][A-Za-z0-9_]*)"\s*\}\}'
@@ -43,6 +46,24 @@ def get_declared_environment_variables(stack_dir, sync_entries):
             match = ENV_ASSIGNMENT.match(line)
             if match:
                 variables.add(match.group(1))
+
+    return variables
+
+
+def get_compose_environment_variables(compose_services, service_names):
+    variables = set()
+    for service_name in service_names:
+        environment = compose_services.get(service_name, {}).get("environment", {})
+        if isinstance(environment, dict):
+            variables.update(
+                name for name in environment if isinstance(name, str)
+            )
+        elif isinstance(environment, list):
+            for entry in environment:
+                if isinstance(entry, str):
+                    match = ENVIRONMENT_ENTRY.match(entry)
+                    if match:
+                        variables.add(match.group(1))
 
     return variables
 
@@ -243,19 +264,6 @@ class StackSyncTests(unittest.TestCase):
                     continue
                 referenced_variables.update(ENV_REFERENCE.findall(line))
 
-            for entry in sync_entries:
-                for config_file in entry.get("config", {}).get("config_files", []):
-                    path = config_file.get("path")
-                    if not path:
-                        continue
-                    config_path = compose_file.parent / path
-                    if config_path.is_file():
-                        referenced_variables.update(
-                            TEMPLATE_ENV_REFERENCE.findall(
-                                config_path.read_text(encoding="utf-8")
-                            )
-                        )
-
             undefined = sorted(referenced_variables - declared_variables)
             if undefined:
                 undefined_variables[stack_name] = undefined
@@ -264,6 +272,61 @@ class StackSyncTests(unittest.TestCase):
             {},
             undefined_variables,
             "Compose variables must be defined in stack env files or sync environment",
+        )
+
+    def test_stack_config_environment_variables_are_defined_in_compose(self):
+        undefined_variables = {}
+        for compose_file in STACKS.glob("**/compose.yaml"):
+            stack_name = compose_file.parent.name
+            sync_file = SYNCS / f"{stack_name}.toml"
+            if not sync_file.is_file():
+                continue
+
+            compose_text = replace_dummy_secrets(
+                compose_file.read_text(encoding="utf-8")
+            )
+            compose = yaml.safe_load(compose_text) or {}
+            compose_services = compose.get("services", {})
+
+            for entry in get_sync_entries(sync_file):
+                for config_file in entry.get("config", {}).get("config_files", []):
+                    path = config_file.get("path")
+                    if not path:
+                        continue
+                    config_path = compose_file.parent / path
+                    if not config_path.is_file():
+                        continue
+
+                    service_names = config_file.get("services")
+                    if not service_names and len(compose_services) == 1:
+                        service_names = list(compose_services)
+                    if not service_names:
+                        continue
+
+                    declared_variables = get_compose_environment_variables(
+                        compose_services, service_names
+                    )
+                    referenced_variables = set()
+                    for line in config_path.read_text(
+                        encoding="utf-8"
+                    ).splitlines():
+                        if line.lstrip().startswith("#"):
+                            continue
+                        referenced_variables.update(ENV_REFERENCE.findall(line))
+                        referenced_variables.update(
+                            TEMPLATE_ENV_REFERENCE.findall(line)
+                        )
+
+                    undefined = sorted(referenced_variables - declared_variables)
+                    if undefined:
+                        undefined_variables.setdefault(stack_name, []).append(
+                            f"{path}: {undefined}"
+                        )
+
+        self.assertEqual(
+            {},
+            undefined_variables,
+            "Stack config files must use variables defined in their Compose services",
         )
 
 
