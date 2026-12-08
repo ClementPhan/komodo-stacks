@@ -10,7 +10,7 @@ http:
     ip_allow_lan_and_vpn_middleware:
       ipAllowList:
         sourceRange:
-          - {{ env "LAN_SUBNET" }}
-          - {{ env "VPN_SUBNET" }}
-          - {{ env "TRAEFIK_PROXY_SUBNET" }}
-          - {{ env "DOCKER_SUBNET" }}
+          - {{env "LAN_SUBNET"}}
+          - {{env "VPN_SUBNET"}}
+          - {{env "TRAEFIK_PROXY_SUBNET"}}
+          - {{env "DOCKER_SUBNET"}}
