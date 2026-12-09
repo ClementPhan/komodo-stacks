@@ -130,7 +130,7 @@ services:
       - default
 
   sftp:
-    image: atmoz/sftp:debian@sha256:54efe2a6cda236d713042e17a836d970342eea5a7568e4f60800432cec4da205
+    image: atmoz/sftp:debian@sha256:706c2db049164600940e3c7029288762b654ebc1b13a691cec663ae1767076fb
     restart: always
     volumes:
       - /mnt/software/applications/paperlessngx/consume:/home/paperless/consume
