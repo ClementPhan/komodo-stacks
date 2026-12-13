@@ -38,7 +38,7 @@ services:
       - scanopy
 
   server:
-    image: ghcr.io/scanopy/scanopy/server:v0.20.3@sha256:540c086760725575079e2fe2e04fc098a258879254cdfe39209ea7bfbd96623b
+    image: ghcr.io/scanopy/scanopy/server:v0.20.5@sha256:4375a5a53b218e27516ab855b99636ef042871181c347e7effaf062709d594a1
     # ports:
     #   - "60072:60072"
     # Pass a .env alongside this file straight through to the server. Compose otherwise
