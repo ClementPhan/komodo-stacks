@@ -4,7 +4,12 @@ from urllib.parse import urlsplit
 
 import yaml
 
-from tests.stack_helpers import GATUS_CONFIG, ROOT, STACKS, get_traefik_routers
+from tests.stack_helpers import (
+    GATUS_CONFIG,
+    ROOT,
+    STACKS,
+    replace_dummy_secrets,
+)
 
 HOST_MATCHER = re.compile(r"Host\s*\(([^)]*)\)")
 TRAEFIK_FILE_PROVIDER = ROOT / "stacks" / "traefik" / "config" / "file_provider"
@@ -16,7 +21,6 @@ GATUS_TRAEFIK_EXCEPTIONS = {
     "box.example.com": "infrastructure",
     "gul.example.com": "device",
     "hub.example.com": "device",
-    "evcc.example.com": "no-traefik-service",
 }
 
 
@@ -32,22 +36,69 @@ def normalize_host(host):
     return host
 
 
+def replace_traefik_templates(contents):
+    return re.sub(
+        r'\{\{\s*env\s+"([^"]+)"\s*\}\}',
+        lambda match: "example.com" if match.group(1) == "TLD" else "DUMMY",
+        contents,
+    )
+
+
+def get_hostnames_from_rule(rule):
+    if not isinstance(rule, str):
+        return set()
+
+    router_hosts = set()
+    for host_rule in HOST_MATCHER.findall(rule):
+        router_hosts.update(re.findall(r"`([^`]+)`", host_rule))
+    return router_hosts
+
+
 def get_compose_router_hosts():
     router_hosts = set()
     for compose_file in STACKS.glob("**/compose.yaml"):
-        for _, hosts in get_traefik_routers(compose_file):
-            router_hosts.update(normalize_host(host) for host in hosts)
+        compose_text = replace_dummy_secrets(
+            compose_file.read_text(encoding="utf-8")
+        )
+        compose = yaml.safe_load(compose_text) or {}
+        for service in compose.get("services", {}).values():
+            labels = service.get("labels", {}) if isinstance(service, dict) else {}
+            if isinstance(labels, list):
+                labels = {
+                    key: value
+                    for label in labels
+                    if isinstance(label, str) and "=" in label
+                    for key, value in [label.split("=", 1)]
+                }
+            if not isinstance(labels, dict):
+                continue
+
+            for label, rule in labels.items():
+                if isinstance(label, str) and label.endswith(".rule"):
+                    router_hosts.update(
+                        normalize_host(host)
+                        for host in get_hostnames_from_rule(rule)
+                    )
     return router_hosts
 
 
 def get_traefik_router_hosts():
     router_hosts = get_compose_router_hosts()
     for provider_file in TRAEFIK_FILE_PROVIDER.glob("*.yaml"):
-        for host_rule in HOST_MATCHER.findall(
+        provider_text = replace_traefik_templates(
             provider_file.read_text(encoding="utf-8")
-        ):
-            for host in re.findall(r"`([^`]+)`", host_rule):
-                router_hosts.add(normalize_host(host))
+        )
+        provider = yaml.safe_load(provider_text) or {}
+        routers = provider.get("http", {}).get("routers", {})
+        if not isinstance(routers, dict):
+            continue
+        for router in routers.values():
+            if not isinstance(router, dict):
+                continue
+            router_hosts.update(
+                normalize_host(host)
+                for host in get_hostnames_from_rule(router.get("rule"))
+            )
 
     return router_hosts
 
