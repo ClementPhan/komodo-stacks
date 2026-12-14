@@ -1,6 +1,8 @@
 import re
 from pathlib import Path
 
+import yaml
+
 # Global constants for tests
 ROOT = Path(__file__).resolve().parents[1]
 STACKS = ROOT / "stacks"
@@ -8,8 +10,7 @@ GATUS_CONFIG = STACKS / "gatus" / "config" / "config.yaml"
 NON_HTTP_STACKS = {"1password"}
 
 
-# Regular expressions for traefik routers
-ROUTER_RULE = re.compile(r"^\s*traefik\.http\.routers\.([^.]+)\.rule:\s*(.+)$")
+# Regular expressions for Traefik router rules
 HOST_MATCHER = re.compile(r"Host\s*\(([^)]*)\)")
 DUMMY_SECRET_REPLACEMENTS = (
     (r"(?:\{\{)?op://docker/home_address/url/url(?:\}\})?", "example.com"),
@@ -20,18 +21,38 @@ DUMMY_SECRET_REPLACEMENTS = (
 
 def get_traefik_routers(compose_file):
     routers = []
-    for line in compose_file.read_text(encoding="utf-8").splitlines():
-        match = ROUTER_RULE.match(line)
-        if not match:
+    compose_text = replace_dummy_secrets(
+        compose_file.read_text(encoding="utf-8")
+    )
+    compose = yaml.safe_load(compose_text) or {}
+
+    for service in compose.get("services", {}).values():
+        labels = service.get("labels", {}) if isinstance(service, dict) else {}
+        if isinstance(labels, list):
+            labels = {
+                key: value
+                for label in labels
+                if isinstance(label, str) and "=" in label
+                for key, value in [label.split("=", 1)]
+            }
+        if not isinstance(labels, dict):
             continue
 
-        router_name, rule = match.groups()
-        hosts = {
-            host.lower()
-            for host_rule in HOST_MATCHER.findall(rule)
-            for host in re.findall(r"`([^`]+)`", host_rule)
-        }
-        routers.append((router_name.lower(), hosts))
+        for label, rule in labels.items():
+            if not isinstance(label, str) or not label.startswith(
+                "traefik.http.routers."
+            ) or not label.endswith(".rule"):
+                continue
+
+            router_name = label.removeprefix(
+                "traefik.http.routers."
+            ).removesuffix(".rule")
+            hosts = {
+                host.lower()
+                for host_rule in HOST_MATCHER.findall(str(rule))
+                for host in re.findall(r"`([^`]+)`", host_rule)
+            }
+            routers.append((router_name.lower(), hosts))
 
     return routers
 
