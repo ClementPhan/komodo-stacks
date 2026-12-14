@@ -9,6 +9,7 @@ from tests.stack_helpers import (
     ROOT,
     STACKS,
     replace_dummy_secrets,
+    substitute_environment_variables,
 )
 
 HOST_MATCHER = re.compile(r"Host\s*\(([^)]*)\)")
@@ -25,23 +26,7 @@ GATUS_TRAEFIK_EXCEPTIONS = {
 
 
 def normalize_host(host):
-    host = host.lower()
-    host = re.sub(
-        r"\{\{\s*env\s+[\"']tld[\"']\s*\}\}",
-        "example.com",
-        host,
-    )
-    host = host.replace("${tld}", "example.com")
-    host = host.replace("${mail_tld}", "mail.example.com")
-    return host
-
-
-def replace_traefik_templates(contents):
-    return re.sub(
-        r'\{\{\s*env\s+"([^"]+)"\s*\}\}',
-        lambda match: "example.com" if match.group(1) == "TLD" else "DUMMY",
-        contents,
-    )
+    return substitute_environment_variables(host.lower())
 
 
 def get_hostnames_from_rule(rule):
@@ -85,7 +70,7 @@ def get_compose_router_hosts():
 def get_traefik_router_hosts():
     router_hosts = get_compose_router_hosts()
     for provider_file in TRAEFIK_FILE_PROVIDER.glob("*.yaml"):
-        provider_text = replace_traefik_templates(
+        provider_text = substitute_environment_variables(
             provider_file.read_text(encoding="utf-8")
         )
         provider = yaml.safe_load(provider_text) or {}
@@ -110,8 +95,7 @@ def get_gatus_endpoint_hosts():
         url = endpoint.get("url")
         if not isinstance(url, str):
             continue
-        url = url.replace("${TLD}", "example.com")
-        url = url.replace("${MAIL_TLD}", "mail.example.com")
+        url = substitute_environment_variables(url)
         hostname = urlsplit(url).hostname
         if hostname:
             endpoint_hosts.add(hostname.lower())

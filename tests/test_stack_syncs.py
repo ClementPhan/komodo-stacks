@@ -4,17 +4,19 @@ import unittest
 
 import yaml
 
-from tests.stack_helpers import ROOT, STACKS, replace_dummy_secrets
+from tests.stack_helpers import (
+    ROOT,
+    STACKS,
+    get_environment_references,
+    replace_dummy_secrets,
+    substitute_environment_variables,
+)
 
 SYNCS = ROOT / "syncs"
 EXPECTED_REPO = "ClementPhan/komodo-stacks"
 ENV_ASSIGNMENT = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=")
 ENVIRONMENT_ENTRY = re.compile(
     r"^\s*([A-Za-z_][A-Za-z0-9_]*)(?:\s*=.*)?$"
-)
-ENV_REFERENCE = re.compile(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)")
-TEMPLATE_ENV_REFERENCE = re.compile(
-    r'\{\{\s*env\s+"([A-Za-z_][A-Za-z0-9_]*)"\s*\}\}'
 )
 BUILTIN_ENVIRONMENT_VARIABLES = {"PWD"}
 
@@ -66,20 +68,6 @@ def get_compose_environment_variables(compose_services, service_names):
                         variables.add(match.group(1))
 
     return variables
-
-
-def get_yaml_references(value):
-    references = set()
-    if isinstance(value, dict):
-        for key, item in value.items():
-            references.update(get_yaml_references(key))
-            references.update(get_yaml_references(item))
-    elif isinstance(value, list):
-        for item in value:
-            references.update(get_yaml_references(item))
-    elif isinstance(value, str):
-        references.update(ENV_REFERENCE.findall(value))
-    return references
 
 
 class StackSyncTests(unittest.TestCase):
@@ -276,7 +264,7 @@ class StackSyncTests(unittest.TestCase):
                 compose_file.read_text(encoding="utf-8")
             )
             compose = yaml.safe_load(compose_text) or {}
-            referenced_variables = get_yaml_references(compose)
+            referenced_variables = get_environment_references(compose)
 
             undefined = sorted(referenced_variables - declared_variables)
             if undefined:
@@ -325,22 +313,20 @@ class StackSyncTests(unittest.TestCase):
                         config_path.read_text(encoding="utf-8")
                     )
                     if config_path.suffix.lower() in {".yaml", ".yml"}:
-                        config_text = re.sub(
-                            r'\{\{\s*env\s+"([A-Za-z_][A-Za-z0-9_]*)"\s*\}\}',
-                            r"${\1}",
-                            config_text,
+                        referenced_variables.update(
+                            get_environment_references(config_text)
                         )
+                        config_text = substitute_environment_variables(config_text)
                         config = yaml.safe_load(config_text) or {}
-                        referenced_variables.update(get_yaml_references(config))
+                        referenced_variables.update(
+                            get_environment_references(config)
+                        )
                     else:
                         for line in config_text.splitlines():
                             if line.lstrip().startswith("#"):
                                 continue
                             referenced_variables.update(
-                                ENV_REFERENCE.findall(line)
-                            )
-                            referenced_variables.update(
-                                TEMPLATE_ENV_REFERENCE.findall(line)
+                                get_environment_references(line)
                             )
 
                     undefined = sorted(referenced_variables - declared_variables)
