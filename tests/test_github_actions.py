@@ -2,6 +2,8 @@ import re
 import unittest
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW_DIRECTORY = ROOT / ".github" / "workflows"
 TEST_DIRECTORY = ROOT / "tests"
@@ -19,10 +21,21 @@ class GitHubActionsTests(unittest.TestCase):
             *WORKFLOW_DIRECTORY.glob("*.yml"),
             *WORKFLOW_DIRECTORY.glob("*.yaml"),
         ):
-            for line in workflow_file.read_text(encoding="utf-8").splitlines():
-                match = re.match(r"^[ \t]*run:[ \t]*(.*)$", line)
-                if match:
-                    workflow_run_commands.append(match.group(1))
+            workflow = yaml.safe_load(
+                workflow_file.read_text(encoding="utf-8")
+            ) or {}
+            jobs = workflow.get("jobs", {})
+            if not isinstance(jobs, dict):
+                continue
+            for job in jobs.values():
+                if not isinstance(job, dict):
+                    continue
+                steps = job.get("steps", [])
+                if not isinstance(steps, list):
+                    continue
+                for step in steps:
+                    if isinstance(step, dict) and isinstance(step.get("run"), str):
+                        workflow_run_commands.append(step["run"])
 
         scheduled_tests = {
             test_file

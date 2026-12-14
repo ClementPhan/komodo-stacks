@@ -68,6 +68,20 @@ def get_compose_environment_variables(compose_services, service_names):
     return variables
 
 
+def get_yaml_references(value):
+    references = set()
+    if isinstance(value, dict):
+        for key, item in value.items():
+            references.update(get_yaml_references(key))
+            references.update(get_yaml_references(item))
+    elif isinstance(value, list):
+        for item in value:
+            references.update(get_yaml_references(item))
+    elif isinstance(value, str):
+        references.update(ENV_REFERENCE.findall(value))
+    return references
+
+
 class StackSyncTests(unittest.TestCase):
     def test_every_stack_has_a_sync(self):
         missing_syncs = [
@@ -258,11 +272,11 @@ class StackSyncTests(unittest.TestCase):
             declared_variables = get_declared_environment_variables(
                 compose_file.parent, sync_entries
             )
-            referenced_variables = set()
-            for line in compose_file.read_text(encoding="utf-8").splitlines():
-                if line.lstrip().startswith("#"):
-                    continue
-                referenced_variables.update(ENV_REFERENCE.findall(line))
+            compose_text = replace_dummy_secrets(
+                compose_file.read_text(encoding="utf-8")
+            )
+            compose = yaml.safe_load(compose_text) or {}
+            referenced_variables = get_yaml_references(compose)
 
             undefined = sorted(referenced_variables - declared_variables)
             if undefined:
@@ -307,15 +321,27 @@ class StackSyncTests(unittest.TestCase):
                         compose_services, service_names
                     )
                     referenced_variables = set()
-                    for line in config_path.read_text(
-                        encoding="utf-8"
-                    ).splitlines():
-                        if line.lstrip().startswith("#"):
-                            continue
-                        referenced_variables.update(ENV_REFERENCE.findall(line))
-                        referenced_variables.update(
-                            TEMPLATE_ENV_REFERENCE.findall(line)
+                    config_text = replace_dummy_secrets(
+                        config_path.read_text(encoding="utf-8")
+                    )
+                    if config_path.suffix.lower() in {".yaml", ".yml"}:
+                        config_text = re.sub(
+                            r'\{\{\s*env\s+"([A-Za-z_][A-Za-z0-9_]*)"\s*\}\}',
+                            r"${\1}",
+                            config_text,
                         )
+                        config = yaml.safe_load(config_text) or {}
+                        referenced_variables.update(get_yaml_references(config))
+                    else:
+                        for line in config_text.splitlines():
+                            if line.lstrip().startswith("#"):
+                                continue
+                            referenced_variables.update(
+                                ENV_REFERENCE.findall(line)
+                            )
+                            referenced_variables.update(
+                                TEMPLATE_ENV_REFERENCE.findall(line)
+                            )
 
                     undefined = sorted(referenced_variables - declared_variables)
                     if undefined:
