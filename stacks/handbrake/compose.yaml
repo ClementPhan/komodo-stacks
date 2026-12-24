@@ -1,6 +1,6 @@
 services:
   handbrake:
-    image: jlesage/handbrake:v26.12.1@sha256:420f78856e1d6a6edc765554eff35ee59b9c3bfe60bdc04aac7d1e5c66ff5a82
+    image: jlesage/handbrake:v26.12.3@sha256:0f0d2115aa5092ccaf81f8b44474803c80f460de91b1b1ec1ad8845ae4568678
     container_name: handbrake
     deploy:
       resources:
