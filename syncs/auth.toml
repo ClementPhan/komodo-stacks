@@ -13,4 +13,6 @@ config_files = [
 ]
 environment = """
 TLD = [[TLD]]
+UNPRIVILEGED_UID = [[UNPRIVILEGED_UID]]
+UNPRIVILEGED_GID = [[UNPRIVILEGED_GID]]
 """
