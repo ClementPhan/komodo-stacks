@@ -3,12 +3,14 @@ services:
     image: ghcr.io/pocket-id/pocket-id:v3.6.0@sha256:ac9641f9d6edf9f98f02aa946706206fea63ffe18e8d7c05fe142c8f03b9de21
     restart: unless-stopped
     env_file: pocket_id.env
+    user: ${UNPRIVILEGED_UID}:${UNPRIVILEGED_GID}
     environment:
       - APP_URL=https://pocketid.${TLD}
     # ports:
     #   - 1411:1411
     volumes:
       - /mnt/software/applications/auth/pocket_id_data:/app/data
+      - /mnt/software/cache/pocket-id:/app/cache
     labels:
       traefik.enable: true
       traefik.http.routers.pocketid.rule: Host(`pocketid.${TLD}`)
